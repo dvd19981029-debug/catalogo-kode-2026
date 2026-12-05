@@ -10,7 +10,11 @@
 }
 
 html, body {
-  touch-action: pan-x pan-y;
+  touch-action: pan-y;
+  overscroll-behavior-x: none;
+  overflow-x: clip;
+  max-width: 100%;
+  width: 100%;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
