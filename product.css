@@ -48,11 +48,11 @@ html, body {
 
 @media (max-width: 767px) {
   .nav-inner {
-    padding: 8px 12px !important;
+    padding: 11px 12px 8px 12px !important;
     gap: 6px;
   }
   .nav-brand {
-    gap: 4px;
+    gap: 7px;
   }
   .nav-logo {
     font-size: 1.15rem;

@@ -1974,16 +1974,174 @@ function initHero3DShowcase() {
   const bottleTop = document.getElementById('hero-bottle-top');
   const wrapper = document.getElementById('bottle-3d-wrapper');
   const canvas = document.getElementById('bottle-3d-canvas');
+  const snowCanvas = document.getElementById('bottle-snow-canvas');
   const indicator = document.getElementById('scroll-indicator');
 
   if (!bottleTop || !wrapper || !canvas) return;
 
   const ctx = canvas.getContext('2d', { alpha: true });
+  const snowCtx = snowCanvas ? snowCanvas.getContext('2d', { alpha: true }) : null;
   const TOTAL_FRAMES = 36;
   const frames = new Array(TOTAL_FRAMES);
   let loadedCount = 0;
   let lastDrawnIndex = -1;
   let onHeroFrameLoaded = null;
+
+  // Sprites pre-renderizados de nieve invernal (visibles sobre fondo blanco y sobre el frasco)
+  const snowSprites = (() => {
+    if (!snowCtx) return null;
+
+    // 1. Copo suave con núcleo blanco puro y borde glaciar
+    const puff = document.createElement('canvas');
+    puff.width = 36;
+    puff.height = 36;
+    const pctx = puff.getContext('2d');
+    const grad = pctx.createRadialGradient(18, 18, 1.5, 18, 18, 15);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.42, 'rgba(248, 252, 255, 0.98)');
+    grad.addColorStop(0.68, 'rgba(135, 178, 224, 0.62)');
+    grad.addColorStop(0.88, 'rgba(110, 156, 208, 0.24)');
+    grad.addColorStop(1, 'rgba(110, 156, 208, 0)');
+    pctx.fillStyle = grad;
+    pctx.beginPath();
+    pctx.arc(18, 18, 15, 0, Math.PI * 2);
+    pctx.fill();
+    pctx.fillStyle = '#ffffff';
+    pctx.beginPath();
+    pctx.arc(17.5, 17.5, 5.2, 0, Math.PI * 2);
+    pctx.fill();
+
+    // 2. Cristal de nieve de 6 puntas
+    const crystal = document.createElement('canvas');
+    crystal.width = 44;
+    crystal.height = 44;
+    const cctx = crystal.getContext('2d');
+    cctx.translate(22, 22);
+    const drawCrystalArms = (strokeStyle, lineWidth) => {
+      cctx.strokeStyle = strokeStyle;
+      cctx.lineWidth = lineWidth;
+      cctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        cctx.save();
+        cctx.rotate((Math.PI / 3) * i);
+        cctx.beginPath();
+        cctx.moveTo(0, 0);
+        cctx.lineTo(0, -15);
+        cctx.moveTo(0, -9);
+        cctx.lineTo(-4.2, -12.5);
+        cctx.moveTo(0, -9);
+        cctx.lineTo(4.2, -12.5);
+        cctx.moveTo(0, -5);
+        cctx.lineTo(-2.8, -7.4);
+        cctx.moveTo(0, -5);
+        cctx.lineTo(2.8, -7.4);
+        cctx.stroke();
+        cctx.restore();
+      }
+    };
+    drawCrystalArms('rgba(96, 142, 194, 0.78)', 3.2);
+    drawCrystalArms('#ffffff', 1.7);
+
+    // 3. Copo compacto nítido
+    const flake = document.createElement('canvas');
+    flake.width = 24;
+    flake.height = 24;
+    const fctx = flake.getContext('2d');
+    fctx.fillStyle = 'rgba(100, 145, 196, 0.42)';
+    fctx.beginPath();
+    fctx.arc(12, 12.8, 7.2, 0, Math.PI * 2);
+    fctx.fill();
+    fctx.fillStyle = '#ffffff';
+    fctx.strokeStyle = 'rgba(132, 174, 218, 0.75)';
+    fctx.lineWidth = 1.3;
+    fctx.beginPath();
+    fctx.arc(12, 12, 6.2, 0, Math.PI * 2);
+    fctx.fill();
+    fctx.stroke();
+
+    return { puff, crystal, flake };
+  })();
+
+  const MAX_SNOW_PARTICLES = 95;
+  const snowParticles = [];
+  let heroPausedOffscreen = false;
+
+  function spawnDynamicSnow(count, vxBias, vyBias, originX, originY) {
+    if (!snowCtx || !snowSprites || heroPausedOffscreen) return;
+    const cw = snowCanvas.width;
+    const ch = snowCanvas.height;
+    const cx = typeof originX === 'number' ? originX : cw * 0.5;
+    const cy = typeof originY === 'number' ? originY : ch * 0.48;
+
+    for (let i = 0; i < count; i++) {
+      if (snowParticles.length >= MAX_SNOW_PARTICLES) {
+        snowParticles.shift();
+      }
+      const angle = Math.random() * Math.PI * 2;
+      const radiusX = 28 + Math.random() * 135;
+      const radiusY = 30 + Math.random() * 130;
+      const rRoll = Math.random();
+      const kind = rRoll < 0.24 ? 'crystal' : (rRoll < 0.68 ? 'puff' : 'flake');
+      const size = kind === 'crystal'
+        ? (13 + Math.random() * 11)
+        : (kind === 'puff' ? (11 + Math.random() * 13) : (7 + Math.random() * 7));
+
+      snowParticles.push({
+        x: cx + Math.cos(angle) * radiusX * (typeof originX === 'number' ? 0.45 : 1),
+        y: cy + Math.sin(angle) * radiusY * (typeof originY === 'number' ? 0.45 : 0.85) - 18,
+        vx: vxBias * (0.55 + Math.random() * 0.75) + (Math.random() - 0.5) * 2.2,
+        vy: vyBias * (0.45 + Math.random() * 0.65) + (0.55 + Math.random() * 1.45),
+        size,
+        kind,
+        alpha: 0.78 + Math.random() * 0.22,
+        life: 0,
+        maxLife: 34 + Math.random() * 34,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.12 + vxBias * 0.015,
+        swayPhase: Math.random() * Math.PI * 2,
+        swaySpeed: 0.08 + Math.random() * 0.08,
+      });
+    }
+  }
+
+  function stepAndDrawSnow() {
+    if (!snowCtx || !snowSprites) return false;
+    snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+    if (snowParticles.length === 0) return false;
+
+    for (let i = snowParticles.length - 1; i >= 0; i--) {
+      const p = snowParticles[i];
+      p.life += 1;
+      if (p.life >= p.maxLife) {
+        snowParticles.splice(i, 1);
+        continue;
+      }
+      p.swayPhase += p.swaySpeed;
+      p.vx *= 0.965;
+      p.vy = p.vy * 0.975 + 0.055; // Gravedad invernal suave
+      p.x += p.vx + Math.sin(p.swayPhase) * 0.55;
+      p.y += p.vy;
+      p.rot += p.vRot;
+
+      const lifeRatio = p.life / p.maxLife;
+      const fadeIn = Math.min(1, p.life / 4);
+      const fadeOut = lifeRatio > 0.62 ? Math.max(0, 1 - (lifeRatio - 0.62) / 0.38) : 1;
+      const alpha = p.alpha * fadeIn * fadeOut;
+      if (alpha <= 0.01) continue;
+
+      const sprite = snowSprites[p.kind];
+      snowCtx.save();
+      snowCtx.globalAlpha = alpha;
+      snowCtx.translate(p.x, p.y);
+      if (p.kind === 'crystal') {
+        snowCtx.rotate(p.rot);
+      }
+      snowCtx.drawImage(sprite, -p.size * 0.5, -p.size * 0.5, p.size, p.size);
+      snowCtx.restore();
+    }
+
+    return snowParticles.length > 0;
+  }
 
   function loadFrame(idx, onDone) {
     if (frames[idx]) {
@@ -2061,6 +2219,12 @@ function initHero3DShowcase() {
   let targetMouseY = 0;
   let currentMouseX = 0;
   let currentMouseY = 0;
+  let targetDragFrames = 0;
+  let currentDragFrames = 0;
+  let isPointerDragging = false;
+  let lastPointerX = 0;
+  let lastPointerY = 0;
+  let lastScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
 
   // Distancia de scroll compacta y calibrada para completar el recorrido y salida
   const ANIM_SCROLL_DISTANCE = window.innerWidth < 768 ? 260 : 300;
@@ -2070,29 +2234,136 @@ function initHero3DShowcase() {
   let rafRunning = false;
 
   function requestHeroFrame() {
-    if (!rafRunning) {
+    if (!rafRunning && !heroPausedOffscreen) {
       rafRunning = true;
       requestAnimationFrame(update3DFrame);
     }
   }
+
+  // Pausar animación cuando la sección sale de pantalla (Modern Web Guidance)
+  bottleTop.addEventListener('contentvisibilityautostatechange', (event) => {
+    heroPausedOffscreen = Boolean(event.skipped);
+    if (heroPausedOffscreen) {
+      snowParticles.length = 0;
+      if (snowCtx) snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+    } else {
+      requestHeroFrame();
+    }
+  });
+
+  if (!('contentVisibility' in document.documentElement.style) && 'IntersectionObserver' in window) {
+    const heroObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        heroPausedOffscreen = !entry.isIntersecting;
+        if (heroPausedOffscreen) {
+          snowParticles.length = 0;
+          if (snowCtx) snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+        } else {
+          requestHeroFrame();
+        }
+      });
+    }, { rootMargin: '120px' });
+    heroObserver.observe(bottleTop);
+  }
+
   onHeroFrameLoaded = () => {
     if ((window.pageYOffset || document.documentElement.scrollTop || 0) <= HERO_ACTIVE_SCROLL_LIMIT) {
       requestHeroFrame();
     }
   };
 
+  // Arrastre directo (touch / mouse) sobre el frasco: gira 360° y lanza nieve según dirección y velocidad del arrastre
+  wrapper.addEventListener('pointerdown', (e) => {
+    startRemainingTurntableFrames();
+    isPointerDragging = true;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+    if (wrapper.setPointerCapture && e.pointerType === 'mouse') {
+      try { wrapper.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!isPointerDragging) return;
+    const dx = e.clientX - lastPointerX;
+    const dy = e.clientY - lastPointerY;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+
+    const dragMag = Math.hypot(dx, dy);
+    if (dragMag < 0.5) return;
+
+    targetDragFrames += dx * 0.16;
+    if (snowCanvas) {
+      const rect = snowCanvas.getBoundingClientRect();
+      const ox = ((e.clientX - rect.left) / Math.max(1, rect.width)) * snowCanvas.width;
+      const oy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * snowCanvas.height;
+      const count = Math.min(9, Math.max(2, Math.round(dragMag * 0.28)));
+      const clampedOriginX = Math.min(snowCanvas.width - 30, Math.max(30, ox));
+      const clampedOriginY = Math.min(snowCanvas.height - 30, Math.max(30, oy));
+      spawnDynamicSnow(
+        count,
+        Math.max(-6.5, Math.min(6.5, dx * 0.24)),
+        Math.max(-3.5, Math.min(4.5, dy * 0.16)),
+        clampedOriginX,
+        clampedOriginY
+      );
+    }
+    requestHeroFrame();
+  }, { passive: true });
+
+  const endPointerDrag = () => {
+    isPointerDragging = false;
+  };
+  window.addEventListener('pointerup', endPointerDrag, { passive: true });
+  window.addEventListener('pointercancel', endPointerDrag, { passive: true });
+
   // Micro-parallax interactivo con el cursor
+  let lastHoverSnowX = null;
+  let lastHoverSnowY = null;
   window.addEventListener('mousemove', (e) => {
     if ((window.pageYOffset || document.documentElement.scrollTop || 0) > HERO_ACTIVE_SCROLL_LIMIT) return;
     const { innerWidth, innerHeight } = window;
     targetMouseX = ((e.clientX / innerWidth) - 0.5) * 2;
     targetMouseY = ((e.clientY / innerHeight) - 0.5) * 2;
+
+    if (!isPointerDragging && snowCanvas) {
+      const rect = wrapper.getBoundingClientRect();
+      const insideBottleZone = (
+        e.clientX >= rect.left - 30 &&
+        e.clientX <= rect.right + 30 &&
+        e.clientY >= rect.top - 20 &&
+        e.clientY <= rect.bottom + 20
+      );
+      if (insideBottleZone && lastHoverSnowX !== null) {
+        const hdx = e.clientX - lastHoverSnowX;
+        const hdy = e.clientY - lastHoverSnowY;
+        const hSpeed = Math.hypot(hdx, hdy);
+        if (hSpeed > 5) {
+          startRemainingTurntableFrames();
+          const sRect = snowCanvas.getBoundingClientRect();
+          const ox = ((e.clientX - sRect.left) / Math.max(1, sRect.width)) * snowCanvas.width;
+          const oy = ((e.clientY - sRect.top) / Math.max(1, sRect.height)) * snowCanvas.height;
+          spawnDynamicSnow(
+            Math.min(4, Math.max(1, Math.round(hSpeed * 0.12))),
+            Math.max(-4.5, Math.min(4.5, hdx * 0.18)),
+            Math.max(-2.5, Math.min(3.5, hdy * 0.12)),
+            ox,
+            oy
+          );
+        }
+      }
+      lastHoverSnowX = e.clientX;
+      lastHoverSnowY = e.clientY;
+    }
     requestHeroFrame();
   }, { passive: true });
 
   window.addEventListener('mouseleave', () => {
     targetMouseX = 0;
     targetMouseY = 0;
+    lastHoverSnowX = null;
+    lastHoverSnowY = null;
     if ((window.pageYOffset || document.documentElement.scrollTop || 0) <= HERO_ACTIVE_SCROLL_LIMIT) {
       requestHeroFrame();
     }
@@ -2100,10 +2371,21 @@ function initHero3DShowcase() {
 
   window.addEventListener('scroll', () => {
     const sy = window.pageYOffset || document.documentElement.scrollTop || 0;
+    const deltaScroll = sy - lastScrollY;
+    lastScrollY = sy;
+
     if (sy <= HERO_ACTIVE_SCROLL_LIMIT) {
       startRemainingTurntableFrames();
+      const absDelta = Math.abs(deltaScroll);
+      if (absDelta > 0.4) {
+        const spinDir = deltaScroll >= 0 ? 1 : -1;
+        const burstCount = Math.min(10, Math.max(2, Math.round(absDelta * 0.34)));
+        const vxSwirl = spinDir * Math.min(5.2, 1.3 + absDelta * 0.14);
+        const vyDraft = Math.max(-2.8, Math.min(3.4, -deltaScroll * 0.05 + 0.8));
+        spawnDynamicSnow(burstCount, vxSwirl, vyDraft);
+      }
       requestHeroFrame();
-    } else if (wrapper.style.visibility !== 'hidden') {
+    } else if (wrapper.style.visibility !== 'hidden' || snowParticles.length > 0) {
       requestHeroFrame();
     }
   }, { passive: true });
@@ -2113,6 +2395,7 @@ function initHero3DShowcase() {
     rafRunning = false;
     currentMouseX += (targetMouseX - currentMouseX) * 0.08;
     currentMouseY += (targetMouseY - currentMouseY) * 0.08;
+    currentDragFrames += (targetDragFrames - currentDragFrames) * 0.16;
 
     const scrollY = staticDebugScroll !== null ? staticDebugScroll : (window.pageYOffset || document.documentElement.scrollTop || 0);
     const rawProgress = Math.min(Math.max(scrollY / ANIM_SCROLL_DISTANCE, 0), 1);
@@ -2124,19 +2407,23 @@ function initHero3DShowcase() {
       indicator.style.pointerEvents = indOpacity > 0.05 ? 'auto' : 'none';
     }
 
-    // 2. Rotación cilíndrica de fotogramas (de frame 4 a 35 en el primer 50% del recorrido)
+    // 2. Rotación cilíndrica de fotogramas (scroll + arrastre directo + parallax)
     const rotProgress = Math.min(rawProgress / 0.50, 1);
     const rotEase = rotProgress * rotProgress * (3 - 2 * rotProgress);
 
     const baseScrollFrame = 4 + rotEase * (TOTAL_FRAMES - 1 - 4);
     const mouseFrameOffset = currentMouseX * 3.5;
-    const frameIndex = Math.min(TOTAL_FRAMES - 1, Math.max(0, Math.round(baseScrollFrame + mouseFrameOffset)));
+    const rawFrame = Math.round(baseScrollFrame + mouseFrameOffset + currentDragFrames);
+    const frameIndex = ((rawFrame % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
 
     const targetImg = frames[frameIndex];
     if (targetImg && targetImg.complete && frameIndex !== lastDrawnIndex) {
       ctx.drawImage(targetImg, 0, 0, canvas.width, canvas.height);
       lastDrawnIndex = frameIndex;
     }
+
+    // 2b. Actualizar nieve dinámica según el arrastre
+    const hasActiveSnow = stepAndDrawSnow();
 
     // 3. Animación de salida: gira más aún en 3D y se desliza hacia arriba para desaparecer
     let opacity = 1.0;
@@ -2172,8 +2459,14 @@ function initHero3DShowcase() {
       wrapper.style.pointerEvents = 'auto';
     }
 
-    const mouseSettled = Math.abs(targetMouseX - currentMouseX) < 0.002 && Math.abs(targetMouseY - currentMouseY) < 0.002;
-    if (scrollY <= HERO_ACTIVE_SCROLL_LIMIT && !mouseSettled) {
+    const mouseSettled = (
+      Math.abs(targetMouseX - currentMouseX) < 0.002 &&
+      Math.abs(targetMouseY - currentMouseY) < 0.002 &&
+      Math.abs(targetDragFrames - currentDragFrames) < 0.02
+    );
+    if (scrollY <= HERO_ACTIVE_SCROLL_LIMIT && (!mouseSettled || hasActiveSnow)) {
+      requestHeroFrame();
+    } else if (hasActiveSnow && opacity > 0.01) {
       requestHeroFrame();
     }
   }

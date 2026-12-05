@@ -140,7 +140,7 @@ body {
 .nav-brand {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 11px;
   text-decoration: none;
   color: var(--text-main);
 }
@@ -150,6 +150,24 @@ body {
   font-weight: 800;
   letter-spacing: 0.8px;
   color: #1d1d1f;
+  margin-right: 0.14em;
+}
+
+.nav-logo-e {
+  position: relative;
+  display: inline-block;
+}
+
+.santa-hat-svg {
+  position: absolute;
+  top: -0.25em;
+  right: -0.34em;
+  width: 0.94em;
+  height: 0.84em;
+  transform: rotate(15deg);
+  pointer-events: none;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1.6px rgba(15, 23, 42, 0.22));
 }
 
 .nav-tag {
@@ -379,6 +397,23 @@ body {
   transform-style: preserve-3d;
   will-change: transform, opacity;
   z-index: 1;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.bottle-3d-wrapper:active {
+  cursor: grabbing;
+}
+
+.bottle-snow-canvas {
+  position: absolute;
+  top: -30px;
+  left: -70px;
+  width: calc(100% + 140px);
+  height: calc(100% + 60px);
+  pointer-events: none;
+  z-index: 3;
+  mix-blend-mode: normal;
 }
 
 @media (min-width: 768px) {
