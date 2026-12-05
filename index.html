@@ -33,7 +33,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261204_navidad_v1">
+  <link rel="stylesheet" href="styles.css?v=20261204_navidad_v2">
   <style>
     .ticker-bar {
       background-color: #000000;
@@ -166,6 +166,11 @@
 
       <!-- 1. Animación 3D del Frasco (Primero arriba) -->
       <div class="hero-bottle-top" id="hero-bottle-top">
+        <canvas
+          id="bottle-snow-canvas"
+          class="bottle-snow-canvas"
+          aria-hidden="true"
+        ></canvas>
         <h2 class="bottle-top-title" id="bottle-top-title">Catálogo KöDE 2026</h2>
         <div class="bottle-3d-wrapper" id="bottle-3d-wrapper">
           <canvas 
@@ -174,13 +179,6 @@
             width="800" 
             height="800"
             aria-label="KöDE Flacon de Perfumería 3D"
-          ></canvas>
-          <canvas
-            id="bottle-snow-canvas"
-            class="bottle-snow-canvas"
-            width="520"
-            height="440"
-            aria-hidden="true"
           ></canvas>
         </div>
 
@@ -521,6 +519,6 @@
   <script src="catalog-data.js?v=20261117_full_catalog_v2"></script>
   <script src="tracker.js?v=20260919_quiz_v1" defer></script>
   <script src="perfume-quiz.js?v=20261113_full_catalog_v1"></script>
-  <script src="app.js?v=20261204_navidad_v1"></script>
+  <script src="app.js?v=20261204_navidad_v2"></script>
 </body>
 </html>

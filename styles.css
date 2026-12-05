@@ -375,9 +375,14 @@ body {
   z-index: 1;
   perspective: 1000px;
   user-select: none;
+  width: 100%;
+  overflow: hidden;
+  background: radial-gradient(ellipse 68% 66% at 50% 52%, rgba(203, 213, 225, 0.36) 0%, rgba(226, 232, 240, 0.16) 50%, rgba(255, 255, 255, 0) 76%);
 }
 
 .bottle-top-title {
+  position: relative;
+  z-index: 2;
   font-size: clamp(1.4rem, 3.5vw, 2.4rem);
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -396,7 +401,7 @@ body {
   transform-origin: center center;
   transform-style: preserve-3d;
   will-change: transform, opacity;
-  z-index: 1;
+  z-index: 2;
   touch-action: pan-y;
   cursor: grab;
 }
@@ -407,12 +412,11 @@ body {
 
 .bottle-snow-canvas {
   position: absolute;
-  top: -30px;
-  left: -70px;
-  width: calc(100% + 140px);
-  height: calc(100% + 60px);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  z-index: 3;
+  z-index: 4;
   mix-blend-mode: normal;
 }
 
